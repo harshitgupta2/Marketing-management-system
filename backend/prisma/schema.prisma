@@ -1,0 +1,141 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MARKETING_USER
+  ADMISSIONS_ADVISOR
+}
+
+enum CampaignStatus {
+  BRIEF
+  RECOMMENDATIONS
+  DRAFTS
+  SAFETY
+  LAUNCH
+  LAUNCHED
+}
+
+enum Channel {
+  GOOGLE_SEARCH
+  LINKEDIN
+  META
+  RETARGETING
+  EMAIL
+  ORGANIC_SOCIAL
+}
+
+enum AssetType {
+  ADVERTISEMENT
+  LANDING_PAGE
+  REGISTRATION_FORM
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  campaigns Campaign[] @relation("CampaignCreator")
+  approvals Asset[]    @relation("AssetApprover")
+  auditLogs AuditLog[]
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  eventType        String
+  program          String
+  title            String
+  eventDate        DateTime       @db.Date
+  eventTime        String
+  targetAudience   String
+  registrationGoal Int
+  paidBudget       Decimal        @db.Decimal(12, 2)
+  status           CampaignStatus @default(BRIEF)
+  launchedAt       DateTime?
+  createdById      String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  createdBy       User             @relation("CampaignCreator", fields: [createdById], references: [id])
+  recommendations Recommendation[]
+  assets          Asset[]
+  auditLogs       AuditLog[]
+
+  @@index([createdById])
+  @@index([status])
+  @@index([eventDate])
+  @@index([createdAt])
+}
+
+model Recommendation {
+  id                     String   @id @default(cuid())
+  campaignId             String
+  channel                Channel
+  budget                 Decimal  @db.Decimal(12, 2)
+  costPerRegistration    Decimal  @db.Decimal(12, 2)
+  estimatedRegistrations Int
+  selected               Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, channel])
+  @@index([campaignId])
+}
+
+model Asset {
+  id               String         @id @default(cuid())
+  campaignId       String
+  type             AssetType
+  channel          Channel?
+  content          Json
+  approvalStatus   ApprovalStatus @default(PENDING)
+  validationErrors Json?
+  approvedById     String?
+  approvedAt       DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  approvedBy User?    @relation("AssetApprover", fields: [approvedById], references: [id])
+
+  @@index([campaignId])
+  @@index([campaignId, type])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  userId        String
+  action        String
+  itemType      String
+  itemId        String
+  campaignId    String?
+  previousValue Json?
+  newValue      Json?
+  createdAt     DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id])
+  campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([campaignId])
+  @@index([createdAt])
+}

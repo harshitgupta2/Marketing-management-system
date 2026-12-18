@@ -1,0 +1,1 @@
+CREATE DATABASE edmo_test;
