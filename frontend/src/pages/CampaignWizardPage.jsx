@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage } from "../api/client.js";
 import { Button } from "../components/ui/Button.jsx";
 import { Badge, ErrorBanner, LoadingState } from "../components/ui/Feedback.jsx";
@@ -83,6 +83,7 @@ function ContentEditor({ asset, content, onChange }) {
 
 export function CampaignWizardPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { pushToast } = useToast();
   const [campaign, setCampaign] = useState(null);
   const [step, setStep] = useState("");
@@ -128,10 +129,15 @@ export function CampaignWizardPage() {
     return response.data.campaign;
   }
 
-  async function run(action, message) {
+  async function run(action, message, next) {
     setBusy(true);
     try {
       await action();
+      if (next) {
+        if (message) pushToast({ message });
+        next();
+        return;
+      }
       await refresh(message);
     } catch (requestError) {
       const details = requestError.response?.data?.errors;
@@ -322,7 +328,7 @@ export function CampaignWizardPage() {
             <Button disabled={busy} onClick={() => run(async () => {
               await api.post(`/campaigns/${id}/launch`);
               setConfirmLaunch(false);
-            }, "Campaign launched.")}
+            }, "Campaign launched.", () => navigate("/"))}
             >
               Confirm launch
             </Button>
